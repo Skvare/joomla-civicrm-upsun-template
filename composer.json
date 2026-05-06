@@ -1,0 +1,21 @@
+{
+  "name": "skvare/joomla-distro.skvare.com",
+  "description": "Simplified project with only essential packages",
+  "type": "project",
+  "license": "private",
+  "require": {
+    "php": ">=8.1",
+    "platformsh/config-reader": "^3.0",
+    "symfony/dotenv": "^7.3",
+    "civicrm/cli-tools": "^2026.01"
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "preferred-install": "dist",
+    "allow-plugins": {
+      "civicrm/composer-downloads-plugin": true
+    }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true
+}

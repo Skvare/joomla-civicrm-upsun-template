@@ -1,0 +1,58 @@
+name: upsun
+repository: ddev/ddev-upsun
+version: v0.4.0
+install_date: "2026-03-26T21:38:33+08:00"
+project_files:
+    - upsun/install-hook.php
+    - upsun/UpsunConfigParserInterface.php
+    - upsun/UpsunConfigParser.php
+    - upsun/FixedConfigDetector.php
+    - upsun/FixedConfigParser.php
+    - upsun/DdevConfigGenerator.php
+    - upsun/PlatformEnvironmentGenerator.php
+    - upsun/EnvironmentLoader.php
+    - upsun/ServiceDetector.php
+    - upsun/debug-parser.php
+global_files: []
+removal_actions:
+    - |
+      <?php
+      # #ddev-description Remove Upsun-generated files
+      echo "=== Upsun add-on removal cleanup ===\n";
+      $files_to_remove = [
+        'config.upsun.yaml',
+        'web-build/Dockerfile.upsun',
+        '.env.upsun-services',
+        'web-entrypoint.d/environment.sh'
+      ];
+
+      foreach ($files_to_remove as $file) {
+        if (file_exists($file)) {
+          $content = file_get_contents($file);
+          $isGenerated = strpos($content, '#ddev-generated') !== false ||
+                        strpos($content, '# Upsun service versions (auto-generated') !== false;
+
+          if ($isGenerated) {
+            if (unlink($file)) {
+              echo "✅ Removed: $file\n";
+            } else {
+              echo "❌ Failed to remove: $file\n";
+            }
+          } else {
+            echo "⚠️  Skipped: $file (not auto-generated)\n";
+          }
+        } else {
+          echo "ℹ️  Not found: $file\n";
+        }
+      }
+
+      // Clean up empty web-build directory
+      if (is_dir('web-build')) {
+        $files = array_diff(scandir('web-build'), ['.', '..']);
+        if (empty($files)) {
+          if (rmdir('web-build')) {
+            echo "✅ Removed empty directory: web-build\n";
+          }
+        }
+      }
+      echo "=== Cleanup completed ===\n";

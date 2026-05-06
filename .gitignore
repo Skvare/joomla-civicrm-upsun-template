@@ -1,0 +1,45 @@
+# --- Node/Build Tools (If using custom templates) ---
+.env
+/vendor/
+/node_modules/
+
+# --- Specific File Types ---
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+
+# --- Joomla Media Directory ---
+# We want to track the assets, but ignore the noise
+/media/cache/*
+!/media/cache/index.html
+/media/pwa/*
+!/media/pwa/index.html
+/media/civicrm/*
+!/media/civicrm/ext/
+!/media/civicrm/templates/
+!/media/civicrm/php/
+!/media/civicrm/css/
+!/media/civicrm/ang/
+
+# Ignore specific logs or temp files that might appear here
+/media/**/*.log
+/media/**/*.tmp
+
+# --- Directories to Ignore ---
+/administrator/cache/*
+!/administrator/cache/index.html
+/administrator/logs/*
+!/administrator/logs/index.html
+/cache/*
+!/cache/index.html
+/images/*
+!/images/index.html
+/files/*
+!/files/index.html
+!/files/essential-assets/
+/logs/*
+/tmp/*
+/installation
+
+

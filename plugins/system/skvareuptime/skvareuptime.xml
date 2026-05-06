@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="plugin" group="system" method="upgrade">
+	<name>plg_system_skvareuptime</name>
+	<author>Skvare LLC</author>
+	<creationDate>2026-04</creationDate>
+	<copyright>(C) 2026 Skvare LLC</copyright>
+	<license>GNU General Public License version 2 or later; see LICENSE.txt</license>
+	<authorEmail>info@skvare.com</authorEmail>
+	<authorUrl>https://skvare.com</authorUrl>
+	<version>1.0.0</version>
+	<description>Provides a /skvare-uptime endpoint for uptime monitoring. Returns JSON with site status and maintenance mode state.</description>
+	<namespace path="src">Skvare\Plugin\System\SkvareUptime</namespace>
+	<files>
+		<folder plugin="skvareuptime">services</folder>
+		<folder>src</folder>
+	</files>
+</extension>

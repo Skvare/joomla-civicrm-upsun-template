@@ -1,0 +1,259 @@
+# This file describes an application. You can have multiple applications
+# in the same project.
+#
+# See https://docs.platform.sh/configuration/app.html
+
+# The name of this app. Must be unique within a project.
+applications:
+  joomla:
+    type: 'php:8.3'
+    dependencies:
+      php:
+        composer/composer: '^2.1'
+    runtime:
+      extensions:
+        - opcache
+        - redis
+        - sodium
+        - apcu
+        - blackfire
+        - imagick
+        - mbstring
+    variables:
+      env:
+        ENABLE_SSL: 1
+        # Set caching to Redis by default. Can be changed to 'ArrayCache' in dev/staging.
+        CIVICRM_CACHING_TYPE: 'Redis'
+        CIVICRM_ENVIRONMENT: 'Development'
+        CIVICRM_CRED_KEYS: ''
+        CIVICRM_SIGN_KEYS: ''
+        CIVICRM_SITE_KEY: ''
+
+
+# The relationships of the application with services or other applications.
+#
+# The left-hand side is the name of the relationship as it will be exposed
+# to the application in the PLATFORM_RELATIONSHIPS variable. The right-hand
+# side is in the form `<service name>:<endpoint name>`.
+    relationships:
+        database: 'db:mysql'
+        civicrm: 'db:civicrm'
+        redis: 'cache:redis'
+
+
+# The size of the persistent disk of the application (in MB).
+
+# The 'mounts' describe writable, persistent filesystem mounts in the application.
+    mounts:
+        # The default Joomla files directory.
+        '/files':
+            source: storage
+            source_path: 'files'
+        # Public uploads managed by Joomla's media component.
+        '/images':
+            source: storage
+            source_path: 'images'
+        # Joomla gets its own dedicated tmp directory.
+        '/tmp':
+            source: tmp
+            source_path: 'tmp'
+        '/cache':
+            source: storage
+            source_path: 'cache'
+        # Joomla runtime logs and cache are written here.
+        '/administrator/logs':
+            source: storage
+            source_path: 'administrator-logs'
+        '/administrator/cache':
+            source: storage
+            source_path: 'administrator-cache'
+        '/media/cache':
+            source: storage
+            source_path: 'media-cache'
+        # CiviCRM templates_c
+        '/media/civicrm/templates_c':
+            source: storage
+            source_path: 'templates_c'
+        '/media/civicrm/ConfigAndLog':
+            source: storage
+            source_path: 'ConfigAndLog'
+        '/media/civicrm/upload':
+            source: storage
+            source_path: 'upload'
+        '/media/civicrm/custom':
+            source: storage
+            source_path: 'custom'
+        '/media/civicrm/persist':
+            source: storage
+            source_path: 'persist'
+
+# Configuration of the build of this application.
+    build:
+      flavor: composer
+    # The hooks executed at various points in the lifecycle of the application.
+    hooks:
+        # The build hook runs after Composer to finish preparing up your code.
+        # No services are available but the disk is writeable.
+        build: |
+            set -e
+            echo "Installing Upsun CLI"
+            curl -fsSL https://raw.githubusercontent.com/platformsh/cli/main/installer.sh | VENDOR=upsun bash
+
+        # The deploy hook runs after your application has been deployed and started.
+        # Code cannot be modified at this point but the database is available.
+        # The site is not accepting requests while this script runs so keep it
+        # fast.
+
+        #Move s3Backup to a script
+        deploy: |
+            set -e
+
+# The configuration of app when it is exposed to the web.
+    web:
+        locations:
+            '/':
+                # Serve only known-safe static assets directly and pass everything
+                # else to Joomla's frontend controller.
+                root: ''
+                expires: 300s
+                passthru: '/index.php'
+                allow: false
+
+                rules:
+                    '\.(avif|webp|jpe?g|png|gif|svgz?|css|js|map|ico|bmp|eot|woff2?|otf|ttf)$':
+                        allow: true
+                        expires: 31d
+                    '^/robots\.txt$':
+                        allow: true
+                    '^/favicon\.ico$':
+                        allow: true
+                    '^/sitemap\.xml$':
+                        allow: true
+                    '^/components/[^/]+/civicrm\.settings\.php$':
+                        allow: false
+                        scripts: false
+                    '^/administrator/components/[^/]+/civicrm\.settings\.php$':
+                        allow: false
+                        scripts: false
+                    '^/(configuration.*?\.php|composer\.(json|lock)|web\.config(\.txt)?|htaccess\.txt|\.env.*)$':
+                        allow: false
+                        scripts: false
+                    '/(\..*|Entries.*|Repository|Root|Tag|Template)$':
+                        allow: false
+                    '\.(bak|config|dist|engine|inc|info|ini|install|log|make|module|orig|po|profile|save|sh|sql|sw[op]|test|theme|tpl|twig|xtmpl|ya?ml)$':
+                        allow: false
+                    '^/(administrator|bin|cache|cli|includes|language|layouts|libraries|logs|tmp)/':
+                        allow: false
+
+            '/api':
+                root: 'api'
+                passthru: '/api/index.php'
+                allow: false
+                rules:
+                    '\.(avif|webp|jpe?g|png|gif|svgz?|css|js|map|ico|bmp|eot|woff2?|otf|ttf)$':
+                        allow: true
+                        expires: 15m
+                    '/(\..*|Entries.*|Repository|Root|Tag|Template)$':
+                        allow: false
+                    '\.(bak|config|dist|engine|inc|info|ini|install|log|make|module|orig|po|profile|save|sh|sql|sw[op]|test|theme|tpl|twig|xtmpl|ya?ml)$':
+                        allow: false
+
+            '/administrator':
+                root: 'administrator'
+                passthru: '/administrator/index.php'
+                allow: false
+                rules:
+                    '\.(avif|webp|jpe?g|png|gif|svgz?|css|js|map|ico|bmp|eot|woff2?|otf|ttf)$':
+                        allow: true
+                        expires: 15m
+                    '^/administrator/(cache|logs|manifests|language|includes)/':
+                        allow: false
+                    '/(\..*|Entries.*|Repository|Root|Tag|Template)$':
+                        allow: false
+                    '\.(bak|config|dist|engine|inc|info|ini|install|log|make|module|orig|po|profile|save|sh|sql|sw[op]|test|theme|tpl|twig|xtmpl|ya?ml)$':
+                        allow: false
+
+            '/images':
+                allow: true
+                expires: 5m
+                passthru: '/index.php'
+                root: 'images'
+                scripts: false
+
+                rules:
+                    '\.(php[0-9]?|bak|config|dist|fla|ini|inc|log|phar|phtml|psd|sh|sql|sw[op])$':
+                        allow: false
+
+            '/media/civicrm':
+                allow: true
+                expires: 5m
+                passthru: '/index.php'
+                root: 'media/civicrm'
+                scripts: false
+
+                rules:
+                    '^/media/civicrm/(css|js)':
+                        expires: 5m
+                    '^/media/civicrm/(ConfigAndLog|custom|php|templates|templates_c|upload)/':
+                        allow: false
+                    '\.(php[0-9]?|bak|config|dist|fla|ini|inc|log|phar|phtml|psd|sh|sql|sw[op])$':
+                        allow: false
+    crons:
+      # Run Drupal's cron tasks.
+      job_execute:
+        spec: '*/30 * * * *'
+        commands:
+          start: |
+            cv core:cron -U 'Cron User'
+      job_process_mailing:
+        spec: '*/5 * * * *'
+        commands:
+          start: |
+            cv api3 job.process_mailing -U 'Cron User'
+      joomla_cron:
+        spec: '0 */1 * * *'
+        commands:
+          start: |
+            php cli/joomla.php scheduler:run || [ $? -eq 125 ]
+
+    source:
+      operations:
+        auto-update:
+          command: |
+            curl -fsS https://raw.githubusercontent.com/platformsh/source-operations/main/setup.sh | { bash /dev/fd/3 sop-autoupdate; } 3<&0
+routes:
+  "https://{default}/":
+      type: upstream
+      upstream: "joomla:http"
+      cache:
+        enabled: false
+
+services:
+  db:
+    type: mariadb:11.8
+    configuration:
+      properties:
+        max_allowed_packet: 64
+        max_heap_table_size: 32
+        table_definition_cache: 2000
+        table_open_cache: 2000
+        default_charset: utf8mb4
+        default_collation: utf8mb4_unicode_ci
+        innodb_adaptive_hash_index: 0
+        optimizer_use_condition_selectivity: 4
+      schemas:
+        - main
+        - civicrm
+      endpoints:
+        mysql:
+          default_schema: main
+          privileges:
+            main: admin
+            civicrm: admin
+        civicrm:
+          default_schema: civicrm
+          privileges:
+            main: admin
+            civicrm: admin
+  cache:
+      type: redis:8.0
