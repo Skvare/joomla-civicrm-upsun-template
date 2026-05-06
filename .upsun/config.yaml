@@ -107,6 +107,9 @@ applications:
         #Move s3Backup to a script
         deploy: |
             set -e
+            # Bootstrap Joomla schema + super user on first deploy when the
+            # database is empty. No-op once the schema exists.
+            bash scripts/upsun/install-joomla.sh
 
 # The configuration of app when it is exposed to the web.
     web:
@@ -142,8 +145,11 @@ applications:
                         allow: false
                     '\.(bak|config|dist|engine|inc|info|ini|install|log|make|module|orig|po|profile|save|sh|sql|sw[op]|test|theme|tpl|twig|xtmpl|ya?ml)$':
                         allow: false
-                    '^/(administrator|bin|cache|cli|includes|language|layouts|libraries|logs|tmp)/':
+                    '^/(administrator|bin|cache|cli|includes|installation|language|layouts|libraries|logs|tmp)/':
                         allow: false
+                    '^/installation(/|$)':
+                        allow: false
+                        scripts: false
 
             '/api':
                 root: 'api'
