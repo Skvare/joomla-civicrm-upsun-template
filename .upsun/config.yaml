@@ -99,6 +99,15 @@ applications:
             echo "Installing Upsun CLI"
             curl -fsSL https://raw.githubusercontent.com/platformsh/cli/main/installer.sh | VENDOR=upsun bash
 
+            # Joomla's framework boot (includes/framework.php) redirects to the
+            # web installer whenever installation/index.php exists on a Stable
+            # build. We bootstrap the schema ourselves from installation/sql/
+            # at deploy time, so strip everything in installation/ except sql/.
+            if [ -d installation ]; then
+                echo "Trimming installation/ to keep only sql/ for deploy-time bootstrap"
+                find installation -mindepth 1 -maxdepth 1 ! -name sql -exec rm -rf {} +
+            fi
+
         # The deploy hook runs after your application has been deployed and started.
         # Code cannot be modified at this point but the database is available.
         # The site is not accepting requests while this script runs so keep it
