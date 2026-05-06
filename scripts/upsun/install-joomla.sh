@@ -89,12 +89,38 @@ else
 fi
 
 echo "[install-joomla] creating Super User '$ADMIN_USER'..."
-php cli/joomla.php user:add \
+
+# includes/framework.php redirects to installation/index.php whenever
+# JPATH_INSTALLATION/index.php exists on a Stable build. During a CLI run
+# that emits "headers already sent" warnings and `exit;`s before the
+# command dispatches. Pre-define JPATH_INSTALLATION to a path that doesn't
+# exist so the check is harmless even if the installer files are still on
+# disk. (The build hook also trims installation/ to just sql/, but this
+# keeps the deploy hook self-healing.)
+JPATH_PREPEND="$(mktemp /tmp/joomla-cli-prepend.XXXXXX.php)"
+trap 'rm -f "$JPATH_PREPEND"' EXIT
+cat > "$JPATH_PREPEND" <<'PHP'
+<?php
+if (!defined('JPATH_INSTALLATION')) {
+    define('JPATH_INSTALLATION', '/nonexistent-installation');
+}
+PHP
+
+php -d "auto_prepend_file=$JPATH_PREPEND" cli/joomla.php user:add \
     --username="$ADMIN_USER" \
     --name="$ADMIN_NAME" \
     --password="$ADMIN_PASS" \
     --email="$ADMIN_EMAIL" \
     --usergroup="Super Users"
+
+# Verify the row actually landed; user:add can exit 0 from a redirect path.
+escaped_user=$(printf '%s' "$ADMIN_USER" | sed "s/'/''/g")
+user_exists=$(mysql_cmd -N -B -e \
+    "SELECT COUNT(*) FROM \`${DB_PREFIX}users\` WHERE username = '$escaped_user';")
+if [ "$user_exists" -eq 0 ]; then
+    echo "[install-joomla] ERROR: user '$ADMIN_USER' was not created (cli/joomla.php exited without persisting)." >&2
+    exit 1
+fi
 
 ADMIN_URL=$(php -r '
 $routes = json_decode(base64_decode(getenv("PLATFORM_ROUTES") ?: ""), true) ?: [];
