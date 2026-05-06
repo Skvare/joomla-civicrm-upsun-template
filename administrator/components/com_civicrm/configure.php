@@ -71,14 +71,30 @@ function civicrm_main() {
   civicrm_extract_code($adminPath);
 
   $civicrmUpgrade = civicrm_detect_upgrade();
+  $settingsExist  = civicrm_detect_existing_settings($adminPath);
 
-  $setup = civicrm_setup_instance($adminPath, $civicrmUpgrade);
+  $setup = civicrm_setup_instance($adminPath, $civicrmUpgrade, $settingsExist);
 
-  civicrm_backend_config($setup->getModel()->settingsPath, $adminPath);
+  if (!$settingsExist) {
+    civicrm_backend_config($setup->getModel()->settingsPath, $adminPath);
+  }
   $setup->installFiles();
   if (!$civicrmUpgrade) {
     $setup->installDatabase();
   }
+}
+
+/**
+ * Detect whether both the backend and frontend civicrm.settings.php files
+ * already exist on disk. When TRUE, the installer leaves them untouched
+ * and hydrates its model from the existing backend file instead.
+ */
+function civicrm_detect_existing_settings(string $adminPath): bool {
+  $backend  = $adminPath . DIRECTORY_SEPARATOR . 'civicrm.settings.php';
+  $frontend = JPATH_SITE . DIRECTORY_SEPARATOR . 'components'
+            . DIRECTORY_SEPARATOR . 'com_civicrm'
+            . DIRECTORY_SEPARATOR . 'civicrm.settings.php';
+  return is_readable($backend) && is_readable($frontend);
 }
 
 /**
@@ -127,18 +143,30 @@ CRM_Core_ClassLoader::singleton()->register();
  * @return \Civi\Setup
  * @throws \Exception
  */
-function civicrm_setup_instance(string $adminPath, bool $civicrmUpgrade): \Civi\Setup {
+function civicrm_setup_instance(string $adminPath, bool $civicrmUpgrade, bool $settingsExist = FALSE): \Civi\Setup {
   $civicrmCore = $adminPath . DIRECTORY_SEPARATOR . 'civicrm';
 
   require_once implode(DIRECTORY_SEPARATOR, [$civicrmCore, 'CRM', 'Core', 'ClassLoader.php']);
   CRM_Core_ClassLoader::singleton()->register();
   \Civi\Setup::assertProtocolCompatibility(1.0);
+
+  // When civicrm.settings.php already exists, suppress the plugin that would
+  // overwrite it. Other installFiles plugins (templates_c, key generation,
+  // l10n download) still run.
+  $pluginCallback = NULL;
+  if ($settingsExist) {
+    $pluginCallback = function (array $files) {
+      unset($files['installFiles/InstallJoomlaSettingsFile']);
+      return $files;
+    };
+  }
+
   \Civi\Setup::init([
     'cms' => 'Joomla',
     'srcPath' => $civicrmCore,
     'db' => ['fixme'],
     'settingsPath' => $adminPath . DIRECTORY_SEPARATOR . 'civicrm.settings.php',
-  ]);
+  ], $pluginCallback);
   $setup = Civi\Setup::instance();
   $model = $setup->getModel();
 
@@ -159,7 +187,7 @@ function civicrm_setup_instance(string $adminPath, bool $civicrmUpgrade): \Civi\
   $model->templateCompilePath = implode(DIRECTORY_SEPARATOR, [JPATH_SITE, 'media', 'civicrm', 'templates_c']);
   $model->lang = 'en_US'; /* Joomla installer historically only did `civicrm_data.mysql`. Should fix this... */
 
-  if ($civicrmUpgrade) {
+  if ($civicrmUpgrade || $settingsExist) {
     require_once $setup->getModel()->settingsPath;
     if (defined('CIVICRM_DSN')) {
       $civiDSNParts = DB::parseDSN(CIVICRM_DSN);
